@@ -79,7 +79,53 @@ function SecretAdminClient() {
         setAuthError("Parol noto'g'ri!");
       } else if (res.ok) {
         const data = await res.json();
-        setEvents(data.events || []);
+        let serverEvents: RozigrishEvent[] = data.events || [];
+
+        // Dual-layer safety: sync with admin localStorage backup if server was ever restarted
+        const localBackupRaw =
+          typeof window !== "undefined"
+            ? localStorage.getItem("rb_admin_events_backup")
+            : null;
+        if (localBackupRaw) {
+          try {
+            const localEvents = JSON.parse(localBackupRaw) as RozigrishEvent[];
+            if (Array.isArray(localEvents) && localEvents.length > 0) {
+              const serverIds = new Set(serverEvents.map((e) => e.id));
+              const missingOnServer = localEvents.filter(
+                (e) => !serverIds.has(e.id)
+              );
+              if (missingOnServer.length > 0) {
+                const syncRes = await fetch("/api/events", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-admin-password": pass,
+                  },
+                  body: JSON.stringify({
+                    action: "sync_backup",
+                    events: localEvents,
+                  }),
+                });
+                if (syncRes.ok) {
+                  const syncData = await syncRes.json();
+                  if (syncData.events) {
+                    serverEvents = syncData.events;
+                  }
+                }
+              }
+            }
+          } catch {
+            // Ignore parse error
+          }
+        }
+
+        setEvents(serverEvents);
+        if (serverEvents.length > 0 && typeof window !== "undefined") {
+          localStorage.setItem(
+            "rb_admin_events_backup",
+            JSON.stringify(serverEvents)
+          );
+        }
         setAuthError("");
       }
     } catch {
@@ -171,7 +217,13 @@ function SecretAdminClient() {
       method: "DELETE",
       headers: { "x-admin-password": adminPassword },
     });
-    setEvents((prev) => prev.filter((ev) => ev.id !== id));
+    setEvents((prev) => {
+      const updated = prev.filter((ev) => ev.id !== id);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rb_admin_events_backup", JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   const getShareUrl = (id: string) => {

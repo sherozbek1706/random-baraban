@@ -23,7 +23,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const event = getEventById(id);
+  const event = await getEventById(id);
   if (!event) {
     return NextResponse.json(
       { error: "Bunday tanlov topilmadi" },
@@ -69,7 +69,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const event = getEventById(id);
+  const event = await getEventById(id);
   if (!event) {
     return NextResponse.json(
       { error: "Bunday tanlov topilmadi" },
@@ -160,7 +160,7 @@ export async function POST(
       };
 
       event.participants.push(newParticipant);
-      saveEvent(event);
+      await saveEvent(event);
 
       return NextResponse.json({
         myEntry: {
@@ -215,7 +215,7 @@ export async function POST(
         event.status = "finished";
       }
 
-      saveEvent(event);
+      await saveEvent(event);
       return NextResponse.json({
         event,
         hitParticipant: {
@@ -235,13 +235,13 @@ export async function POST(
       event.spinHistory = [];
       event.winnerName = null;
       event.status = "open";
-      saveEvent(event);
+      await saveEvent(event);
       return NextResponse.json({ event });
     }
 
     if (action === "toggle_registration") {
       event.registrationClosed = Boolean(body.registrationClosed);
-      saveEvent(event);
+      await saveEvent(event);
       return NextResponse.json({ event });
     }
 
@@ -255,7 +255,7 @@ export async function POST(
       if (typeof body.title === "string" && body.title.trim()) {
         event.title = body.title.trim();
       }
-      saveEvent(event);
+      await saveEvent(event);
       return NextResponse.json({ event });
     }
 
@@ -264,7 +264,7 @@ export async function POST(
       event.participants = event.participants.filter(
         (p) => p.id !== participantId
       );
-      saveEvent(event);
+      await saveEvent(event);
       return NextResponse.json({ event });
     }
 
@@ -280,7 +280,7 @@ export async function POST(
           joinedAt: new Date().toISOString(),
           hits: 0,
         });
-        saveEvent(event);
+        await saveEvent(event);
       }
       return NextResponse.json({ event });
     }
@@ -305,6 +305,6 @@ export async function DELETE(
     );
   }
   const { id } = await context.params;
-  deleteEventById(id);
+  await deleteEventById(id);
   return NextResponse.json({ ok: true });
 }

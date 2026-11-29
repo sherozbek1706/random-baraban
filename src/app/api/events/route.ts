@@ -4,6 +4,7 @@ import {
   RozigrishEvent,
   generateEventSlug,
   loadAllEventsMap,
+  saveAllEventsMap,
   saveEvent,
 } from "@/utils/eventsStore";
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const map = loadAllEventsMap();
+  const map = await loadAllEventsMap();
   const list = Object.values(map).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -38,6 +39,26 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    // Client backup sync: restores any events from admin localStorage if server was ever cleared
+    if (body.action === "sync_backup" && Array.isArray(body.events)) {
+      const map = await loadAllEventsMap();
+      let changed = false;
+      for (const ev of body.events as RozigrishEvent[]) {
+        if (ev && ev.id && !map[ev.id]) {
+          map[ev.id] = ev;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await saveAllEventsMap(map);
+      }
+      const list = Object.values(map).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      return NextResponse.json({ events: list });
+    }
+
     const title = String(body.title || "").trim();
     if (!title) {
       return NextResponse.json(
@@ -67,7 +88,7 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    saveEvent(newEvent);
+    await saveEvent(newEvent);
     return NextResponse.json({ event: newEvent }, { status: 201 });
   } catch {
     return NextResponse.json(
