@@ -12,6 +12,7 @@ interface WheelCanvasProps {
   isDark: boolean;
   isExpanded: boolean;
   isIdlePaused?: boolean;
+  canSpin?: boolean;
   onSpinStart?: () => void;
   onWinnerSelected: (winner: WheelEntry, sliceColor: string) => void;
   externalSpinTrigger?: number;
@@ -24,6 +25,7 @@ export default function WheelCanvas({
   isDark,
   isExpanded,
   isIdlePaused = false,
+  canSpin = true,
   onSpinStart,
   onWinnerSelected,
   externalSpinTrigger = 0,
@@ -375,7 +377,7 @@ export default function WheelCanvas({
 
   const spinWheel = useCallback(
     (powerRatio: number = 0) => {
-      if (isSpinningRef.current || entries.length === 0) return;
+      if (!canSpin || isSpinningRef.current || entries.length === 0) return;
 
       isSpinningRef.current = true;
       setIsSpinning(true);
@@ -505,6 +507,7 @@ export default function WheelCanvas({
     },
     [
       entries,
+      canSpin,
       spinDuration,
       onSpinStart,
       getActiveIndexAtPointer,
@@ -517,7 +520,7 @@ export default function WheelCanvas({
   // Start press-and-hold charging on center Play button
   const handleChargeStart = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (isSpinningRef.current || entries.length === 0) return;
+      if (!canSpin || isSpinningRef.current || entries.length === 0) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
 
@@ -558,7 +561,7 @@ export default function WheelCanvas({
 
       chargeFrameRef.current = requestAnimationFrame(updateCharge);
     },
-    [entries.length, drawWheel]
+    [canSpin, entries.length, drawWheel]
   );
 
   // Release button -> launch spin with accumulated power!
@@ -687,8 +690,12 @@ export default function WheelCanvas({
           onPointerDown={handleChargeStart}
           onPointerUp={handleChargeRelease}
           onPointerCancel={handleChargeRelease}
-          disabled={isSpinning || entries.length === 0}
-          title="Bosib tursangiz yanada tezroq aylanadi"
+          disabled={!canSpin || isSpinning || entries.length === 0}
+          title={
+            canSpin
+              ? "Bosib tursangiz yanada tezroq aylanadi"
+              : "Faqat admin barabanni aylantira oladi"
+          }
           className={`group absolute z-20 flex flex-col items-center justify-center rounded-full border-4 bg-white shadow-md transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-900 ${
             isCharging
               ? "scale-110 border-amber-500 dark:border-amber-400"
